@@ -3,7 +3,8 @@ A minimal domain-specific language (DSL) interpreter for NDN-less syntax.
 Currently supports several simple operations.
 # Setup
 ## Start Environment (Docker)
-Build and start all containers (NFD, Producer, Seed).
+Build and start NFD and Producer. If a local `seed/` directory is present,
+the Makefile also enables the optional Seed server.
 ```bash
 make all
 ```
@@ -25,7 +26,7 @@ make run S=examples/remote.ndn
 # example output: data from remote
 ```
 
-Call a remote function (`remote_modify`) registered on the seed server:
+With a local Seed server, call a registered remote function (`remote_modify`):
 ```bash
 make run S=examples/remote_modify.ndn
 # example output: data from local modified
@@ -41,6 +42,18 @@ make down
 ```
 
 # Seed Server
+
+`seed/` is a local-only development server and is not tracked by Git.
+It is not required by ndnc. New checkouts can build and run without it;
+`make run` defaults to `examples/remote.ndn` in that case. When `seed/main.py`
+is present, Make enables the `seed` Compose profile and retains the
+`examples/remote_modify.ndn` default. With Compose directly, use
+`docker compose --profile seed up -d --build` to include the local Seed server.
+The registration scripts below require that server; other remote function
+servers can be used independently.
+
+Runtime image dependencies are defined in the root `requirements.txt`,
+independently of the local Seed files.
 
 The seed server listens on the `/seed` prefix and accepts NDN function registration and deletion.
 

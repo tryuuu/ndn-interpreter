@@ -8,3 +8,4 @@ src/ndnc.egg-info
 ndnnet-generator
 NDN-FC-WorkflowPlus-Sidecar
 benchmarks
+/seed/
