@@ -1,22 +1,26 @@
+ifneq ($(wildcard seed/main.py),)
+COMPOSE = docker compose --profile seed
 S ?= examples/remote_modify.ndn
+else
+COMPOSE = docker compose
+S ?= examples/remote.ndn
+endif
 
 .PHONY: all build up down run logs
 
 all: build up
 
 build:
-	docker compose build
+	$(COMPOSE) build
 
-# up:
-# 	docker compose up -d nfd producer
 up:
-	docker compose up -d
+	$(COMPOSE) up -d
 
 down:
-	docker compose down
+	$(COMPOSE) down
 
 run:
-	docker compose run --rm consumer ndnc run $(S)
+	$(COMPOSE) run --rm consumer ndnc run $(S)
 
 logs:
-	docker compose logs -f
+	$(COMPOSE) logs -f

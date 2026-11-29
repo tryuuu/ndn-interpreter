@@ -23,6 +23,7 @@ services:
     restart: always
 
   seed:
+    profiles: [seed]
     build:
       context: .
       dockerfile: seed/Dockerfile
@@ -47,7 +48,6 @@ services:
     depends_on:
       - nfd
       - producer
-      - seed
     volumes:
       - nfd-run:/run/nfd
     environment:
