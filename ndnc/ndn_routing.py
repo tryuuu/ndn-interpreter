@@ -1,4 +1,3 @@
-"""Register producer routes as NFD client routes for NLSR readvertisement."""
 import asyncio
 import logging
 
@@ -13,7 +12,6 @@ CLIENT_ORIGIN = 65
 
 
 class RoutedNDNApp(NDNApp):
-    """An NDN app whose registered prefixes are NLSR-readvertisable."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -1,4 +1,3 @@
-"""OpenTelemetry setup for the persistent interpreter server."""
 import os
 
 from opentelemetry import trace

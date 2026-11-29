@@ -1,3 +1,5 @@
+"""Serve fixed sample data for the NDN examples."""
+
 from __future__ import annotations
 
 import sys
@@ -31,3 +33,7 @@ class Server:
         print("Server started. Listening for Interests on /height/Mt.Fuji...")
 
         self.app.run_forever()
+
+
+if __name__ == "__main__":
+    Server().run()

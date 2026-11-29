@@ -24,11 +24,16 @@ ndnc run path/to/script.ndn
 ndnc run path/to/script.ndn arg0 arg1
 ```
 
-### Start NDN server (producer)
+### Start a gRPC function server
 
 ```bash
-ndnc serve
+pip install 'ndnc[grpc]'
+ndnc serve path/to/function.ndn --port 50051
 ```
+
+`ndnc serve` requires a function source. The existing `--grpc` flag is accepted
+for compatibility. The fixed-data NDN Producer is a repository example: from a
+checkout with NFD running, start it with `python3 examples/producer.py`.
 
 ## Examples
 
@@ -39,7 +44,7 @@ let height = interest "/height/Mt.Fuji/"
 print height
 ```
 
-Fetch data and convert units with a local function:
+Fetch data and convert units with a registered remote function:
 
 ```ndn
 let height_m = interest "/height/Mt.Fuji/"
@@ -47,8 +52,9 @@ let height_ft = m_to_feet(height_m)
 print height_ft
 ```
 
-> These examples use locally registered data and run without NFD.
-> When NFD and NLSR are running, `interest` first checks local data, and if not found, fetches it over the NDN network transparently.
+> These examples require NFD and a Producer serving `/height/Mt.Fuji`, such as
+> `examples/producer.py`. The unit conversion example also requires a remote
+> function server providing `m_to_feet`.
 
 ## Requirements
 
@@ -64,15 +70,17 @@ To fetch data or execute functions over an actual NDN network, the following mus
 
 Without these, `interest` expressions will fall back to local data only.
 
-Remote function calls execute on the remote function endpoint first. If that
-request fails, `ndnc` falls back to locally executing a cached (or newly fetched)
-`/function-name/code` source.
+Function calls use remote function endpoints. Request failures propagate as
+errors; ndnc does not fetch function source code or execute a local fallback.
+
+Interest responses and function results are cached in memory within the process.
+No disk cache is read or written. Cached values are discarded when the process exits.
 
 ## Function return values
 
 Use `return` to produce a function result. It stops execution of the current
 script/function. `print` writes to stdout only and is never used as the result.
-Without a `return` or a standalone `put_image(...)`, the result is `None`
+Without a `return`, the result is `None`
 (an empty response over the text NDN/gRPC interface).
 
 Function (`average.ndn`):
@@ -96,24 +104,25 @@ ndnc run --result-file result.json average.ndn 10 20
 ```
 
 `result.json` contains JSON `15`. `ndnc run` does not automatically print return
-values. This also applies to cached function execution and `exec_in_context`.
+values. This also applies to `exec_in_context`.
 Existing function scripts that used `print` as their return value must change to
 `return`. Caller scripts that print results remain unchanged.
 
 Release: the existing release-branch workflow increments the package version
 from 0.0.6 to 0.0.7. Publish that version before building the function runtime and
 invoker images pinned to 0.0.7; deploy both images before registering scripts using
-`return`. Source-cache entries from before the migration may remain until their
-TTL expires (300 seconds).
+`return`.
 
 ## Returning an image
 
 ```ndn
-put_image("sample.png")
+return interest "/print_image"
 ```
 
-Returns the image and stops execution. Relative paths use the script directory.
-The image must already exist on the producer.
+Returns the image served by `/print_image` and stops execution.
+The Producer must already serve that image.
+
+All function calls use remote endpoints; `concat` and `put_image` are not
+built-in local functions.
 
 Save a result with `ndnc run --output received.png script.ndn`.
-Consumer scripts should use `return interest "/print_image"` to return the image.

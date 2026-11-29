@@ -1,4 +1,3 @@
-"""Serve an NDN program through a generic execution-only gRPC interface."""
 import asyncio
 import logging
 from pathlib import Path
@@ -26,7 +25,6 @@ class InterpreterService(interpreter_pb2_grpc.InterpreterServicer):
             dict(context.invocation_metadata()), context=Context())
         with trace.get_tracer(__name__).start_as_current_span(
                 'ndnc.execute', context=parent, kind=trace.SpanKind.SERVER):
-            # Check whether a regular file exists at this path.
             if self.program is None and not self.source.is_file():
                 await context.abort(grpc.StatusCode.FAILED_PRECONDITION, 'Function source has not been deployed')
             try:
