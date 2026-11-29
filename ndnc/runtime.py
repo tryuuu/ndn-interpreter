@@ -1,4 +1,3 @@
-"""Execute NDN programs asynchronously in the caller's process."""
 import asyncio
 from dataclasses import dataclass
 from pathlib import Path

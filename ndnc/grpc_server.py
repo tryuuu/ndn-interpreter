@@ -1,4 +1,3 @@
-"""Serve an NDN program through a generic execution-only gRPC interface."""
 import asyncio
 import logging
 from pathlib import Path
