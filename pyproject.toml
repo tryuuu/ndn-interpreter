@@ -38,6 +38,10 @@
 [project.scripts]
     ndnc = "ndnc.cli:main"
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ndnc", "ndnc.*"]
+
 [tool.setuptools.package-data]
 "ndnc.parser" = ["*.lark"]
 "ndnc.grpc" = ["*.proto"]

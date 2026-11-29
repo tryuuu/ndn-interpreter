@@ -1,9 +1,8 @@
-src/ndnc/parser/__pycache__
-src/ndnc/__pycache__
-src/ndnc/interp/__pycache__
+__pycache__/
+*.egg-info/
+/build/
 benchmark.py
 pib.db
-src/ndnc.egg-info
 .claude
 ndnnet-generator
 NDN-FC-WorkflowPlus-Sidecar
