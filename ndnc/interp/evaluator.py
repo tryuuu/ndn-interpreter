@@ -52,7 +52,6 @@ def _cache_path(func_name: str) -> Path:
 
 
 def _load_cache(func_name: str) -> Optional[str]:
-    """キャッシュが有効なら .ndn ソースを返す。期限切れ・未存在なら None。"""
     path = _cache_path(func_name)
     if not path.exists():
         return None
@@ -77,7 +76,6 @@ def _interest_cache_path(ndn_name: str) -> Path:
 
 
 def _load_interest_cache(ndn_name: str) -> Optional[Any]:
-    """interest キャッシュが有効なら値を返す。期限切れ・未存在なら None。"""
     path = _interest_cache_path(ndn_name)
     if not path.exists():
         return None
@@ -324,8 +322,6 @@ class Interpreter:
         raise RuntimeError(f"Unsupported expr: {expr}")
 
     def _register_local_data_routes(self):
-        """ローカルデータを NDN プロデューサーとして登録する。
-        リモート関数がフェッチできるよう、Interest に応答できるようにする。"""
         for ndn_name, value in self._local_data.items():
             prefix = ndn_name.rstrip('/')
             val_bytes = str(value).encode()
@@ -424,7 +420,6 @@ class Interpreter:
         raise remote_error
 
     async def _fetch_function_code(self, func_name: str) -> Optional[str]:
-        """seed から /func_name/code を取得して .ndn ソースを返す。失敗時は None。"""
         interest_name = "/" + func_name + "/code"
         try:
             _, _, content = await self.app.express_interest(
@@ -440,7 +435,6 @@ class Interpreter:
             return None
 
     async def _run_cached(self, func_name: str, code: str, arg_values: list[Any]) -> Any:
-        """キャッシュ済み .ndn コードを引数付きでローカル実行する。"""
         from ..parser.parser import parse
         arg_values = [await self._eval_expr(value) if isinstance(value, ExpressInterest) else value
                       for value in arg_values]
@@ -451,9 +445,6 @@ class Interpreter:
         return await interp._exec_block(program)
 
     async def exec_in_context(self, program: Program, app: NDNApp) -> str | bytes:
-        """既存の NDNApp 内で実行し、結果を文字列またはバイト列で返す。print は表示のみ。
-        seed サーバーなど、すでにイベントループが動いている環境から呼び出す用途向け。
-        通常の run() と異なり、新たなイベントループや NDNApp を起動しない。"""
         self.app = app
         result = await self._exec_block(program)
         return result if isinstance(result, bytes) else ('' if result is None else str(result))

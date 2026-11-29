@@ -1,4 +1,3 @@
-"""Client and server classes corresponding to protobuf-defined services."""
 import grpc
 import warnings
 
@@ -25,14 +24,8 @@ if _version_not_supported:
 
 
 class InterpreterStub(object):
-    """Missing associated documentation comment in .proto file."""
 
     def __init__(self, channel):
-        """Constructor.
-
-        Args:
-            channel: A grpc.Channel.
-        """
         self.Execute = channel.unary_unary(
                 '/ndnc.Interpreter/Execute',
                 request_serializer=interpreter__pb2.ExecutionRequest.SerializeToString,
@@ -41,10 +34,8 @@ class InterpreterStub(object):
 
 
 class InterpreterServicer(object):
-    """Missing associated documentation comment in .proto file."""
 
     def Execute(self, request, context):
-        """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -65,7 +56,6 @@ def add_InterpreterServicer_to_server(servicer, server):
 
 
 class Interpreter(object):
-    """Missing associated documentation comment in .proto file."""
 
     @staticmethod
     def Execute(request,
