@@ -64,7 +64,7 @@ def main():
             code = args.source.read_text(encoding="utf-8")
             prog = parse(code)
             ndn_args = {f"arg{i}": v for i, v in enumerate(args.ndn_args)}
-            result = Interpreter(args=ndn_args, base_dir=args.source.resolve().parent).run(prog)
+            result = Interpreter(args=ndn_args).run(prog)
             if args.output is not None:
                 data = result if isinstance(result, bytes) else ('' if result is None else str(result)).encode('utf-8')
                 args.output.write_bytes(data)
