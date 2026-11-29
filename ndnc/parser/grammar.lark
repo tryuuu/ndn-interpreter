@@ -1,14 +1,11 @@
-// Statements, expressions and explicit function return values
 
 start: statement+
 
-// 定義できる文法
 ?statement: LET IDENTIFIER "=" expr    -> assignment_stmt
          | RETURN expr                  -> return_stmt
          | PRINT expr                   -> print_stmt
          | expr                         -> expr_stmt
 
-// 優先順位: 低い順に定義（Lark LALR では上が低優先度）
 ?expr: expr "+" term    -> add_expr
      | expr "-" term    -> sub_expr
      | term

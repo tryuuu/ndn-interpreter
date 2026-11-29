@@ -32,7 +32,7 @@ class Variable:
 @dataclass
 class ExpressInterest:
 	name: str
-	name_is_var: bool = False  # True のとき name は変数名（実行時に env から解決する）
+	name_is_var: bool = False
 
 @dataclass
 class FunctionCall:
@@ -41,13 +41,13 @@ class FunctionCall:
 
 @dataclass
 class BinOp:
-	op: str          # "+", "-", "*", "/"
+	op: str
 	left: "Expr"
 	right: "Expr"
 
 @dataclass
 class UnaryOp:
-	op: str          # "-"
+	op: str
 	operand: "Expr"
 
 Expr = Union[StringLiteral, NumberLiteral, Variable, ExpressInterest, FunctionCall, BinOp, UnaryOp]

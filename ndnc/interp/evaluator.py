@@ -22,13 +22,12 @@ from ..parser.ast import (
 	ExpressInterest, FunctionCall, BinOp, UnaryOp, Expr
 )
 
-# ローカルで処理できる関数名のセット
 _LOCAL_FUNCTIONS = {"concat", "put_image"}
 tracer = trace.get_tracer(__name__)
 
 
 _CACHE_DIR = Path.home() / ".ndnc" / "cache"
-_CACHE_TTL = 300  # seconds
+_CACHE_TTL = 300
 
 
 class RemoteTcpFace(TcpFace):
@@ -97,11 +96,8 @@ def _save_interest_cache(ndn_name: str, value: Any) -> None:
     path.write_text(json.dumps({"value": value, "cached_at": time.time()}))
 
 class Interpreter:
-    # プロセス内で共有するメモリキャッシュ（関数名 → .ndn コード）
     _code_cache: dict[str, str] = {}
-    # プロセス内で共有するメモリキャッシュ（NDN 名 → 取得済みデータ）
     _interest_cache: dict[str, Any] = {}
-    # Share completed remote function results across interpreters in this process.
     _function_result_cache: dict[str, Any] = {}
 
     def __init__(self, args: dict[str, Any] | None = None, base_dir: Path | None = None):
@@ -142,9 +138,7 @@ class Interpreter:
     def _has_interest(self, expr: Expr) -> bool:
         if isinstance(expr, ExpressInterest):
             if expr.name_is_var:
-                # 変数の値は実行時まで不明なのでネットワーク必要とみなす
                 return True
-            # _local_data にあればネットワーク不要
             return expr.name not in self._local_data
         if isinstance(expr, BinOp):
             return self._has_interest(expr.left) or self._has_interest(expr.right)
@@ -153,7 +147,6 @@ class Interpreter:
         if isinstance(expr, Variable):
             return False
         if isinstance(expr, FunctionCall):
-            # ローカルにない関数はリモート呼び出しになるため NDNApp が必要
             return (expr.name not in _LOCAL_FUNCTIONS) or any(self._has_interest(a) for a in expr.args)
         return False
 
@@ -185,7 +178,6 @@ class Interpreter:
         print(value)
 
     async def _read_content(self, content: Any) -> str | bytes:
-        # Function returns a reference; the wrapper fetches the complete result.
         try:
             response = json.loads(bytes(content))
         except ValueError:
@@ -216,7 +208,6 @@ class Interpreter:
             return self._env[expr.name]
 
         if isinstance(expr, ExpressInterest):
-            # name_is_var のとき、変数から実際の NDN 名を解決する
             if expr.name_is_var:
                 if expr.name not in self._env:
                     raise RuntimeError(f"Variable '{expr.name}' is not defined (used in interest)")
@@ -239,25 +230,20 @@ class Interpreter:
             if self.app is None:
                 return f"mock_{ndn_name.replace('/', '_')}"
 
-            # 1. メモリキャッシュ確認
             if ndn_name in Interpreter._interest_cache:
                 trace.get_current_span().add_event('ndnc.cache.hit', {'ndn.name': ndn_name, 'cache.type': 'memory'})
                 return Interpreter._interest_cache[ndn_name]
 
-            # 2. ファイルキャッシュ確認
             file_cached = _load_interest_cache(ndn_name)
             if file_cached is not None:
                 trace.get_current_span().add_event('ndnc.cache.hit', {'ndn.name': ndn_name, 'cache.type': 'file'})
                 Interpreter._interest_cache[ndn_name] = file_cached
                 return file_cached
 
-            # 3. ネットワーク取得
             try:
                 with tracer.start_as_current_span('ndnc.interest', kind=trace.SpanKind.CLIENT,
                                                  attributes={'ndn.name': ndn_name}):
                     parameters = {}
-                    # Inject the current span's traceparent and optional tracestate into ApplicationParameters
-                    # so the Sidecar in the Function Pod can continue the same trace.
                     TraceContextTextMapPropagator().inject(parameters)
                     _, _, content = await self.app.express_interest(
                         ndn_name,
@@ -299,7 +285,6 @@ class Interpreter:
                 arg_values = []
                 for argument in expr.args:
                     if isinstance(argument, ExpressInterest):
-                        # Add the Interest name to arg_values as an ExpressInterest without executing it first.
                         name = (str(await self._eval_expr(Variable(argument.name)))
                                 if argument.name_is_var else argument.name)
                         arg_values.append(ExpressInterest('/' + name.lstrip('/')))
@@ -326,7 +311,6 @@ class Interpreter:
                 result = left_n / right_n
             else:
                 raise RuntimeError(f"Unknown operator: {expr.op}")
-            # 整数に落とせるなら int で返す
             return int(result) if result == int(result) else result
 
         if isinstance(expr, UnaryOp):
@@ -375,20 +359,16 @@ class Interpreter:
                 arguments.append(['interest', value.name])
             else:
                 arguments.append(['value', value])
-        # For compress_image(image): ["compress_image", [["bytes", "<image SHA-256>"]]].
         encoded = json.dumps([func_name, arguments], ensure_ascii=False).encode('utf-8')
         return hashlib.sha256(encoded).hexdigest()
 
     async def _execute_remote_function(self, func_name: str, arg_values: list[Any]) -> Any:
-        # 1. リモート側で実行する。空の応答も有効な実行結果なので、
-        #    例外時だけローカル実行へフォールバックする。
         wire_args = []
         parameters = {}
         for value in arg_values:
             if isinstance(value, bytes):
                 if 'image_ref' in parameters:
                     raise ValueError('Only one image argument can be passed through stdin')
-                # Reuse the pre-advertised router prefix instead of waiting for a new route.
                 prefix = os.environ['NDN_ROUTER_PREFIX'].rstrip('/') + '/image/arg/' + uuid4().hex
                 if self._argument_publisher is None:
                     self._argument_publisher = SegmentedNodeWrapper(self.app, serve=True)
@@ -399,8 +379,6 @@ class Interpreter:
                 wire_args.append(reference)
             else:
                 wire_args.append(value)
-        # ExpressInterest("/print_image") -> /compress_image/(/print_image)
-        # json.dumps() wraps string arguments in double quotes.
         args_str = ", ".join(value.name if isinstance(value, ExpressInterest)
                              else json.dumps(value, ensure_ascii=False) for value in wire_args)
         interest_name = "/" + func_name + "/(" + args_str + ")"
@@ -408,7 +386,6 @@ class Interpreter:
         try:
             with tracer.start_as_current_span('ndnc.function.request', kind=trace.SpanKind.CLIENT,
                                              attributes={'ndn.function.name': func_name, 'ndn.name': interest_name}):
-                # Carry this request span to the Sidecar through ApplicationParameters.
                 TraceContextTextMapPropagator().inject(parameters)
                 _, _, content = await self.app.express_interest(
                     interest_name,
@@ -429,25 +406,21 @@ class Interpreter:
                 return ""
             return await self._read_content(content)
 
-        # 2. リモート実行失敗時だけ、既存のソースキャッシュをローカル実行する。
         if func_name in Interpreter._code_cache:
             return await self._run_cached(func_name, Interpreter._code_cache[func_name], arg_values)
 
-        # 3. ファイルキャッシュ確認（TTL チェックあり）
         cached_code = _load_cache(func_name)
         if cached_code is not None:
-            Interpreter._code_cache[func_name] = cached_code  # メモリにも載せる
+            Interpreter._code_cache[func_name] = cached_code
             return await self._run_cached(func_name, cached_code, arg_values)
 
-        # 4. キャッシュミス: seed から .ndn ソースを取得してローカル実行する。
         code = await self._fetch_function_code(func_name)
         if code is not None:
-            Interpreter._code_cache[func_name] = code  # メモリに保存
-            _save_cache(func_name, code)               # ファイルに保存
+            Interpreter._code_cache[func_name] = code
+            _save_cache(func_name, code)
             print(f"[ndnc] cached '{func_name}' (~/.ndnc/cache/)", file=sys.stderr)
             return await self._run_cached(func_name, code, arg_values)
 
-        # 5. リモート実行・ローカルフォールバックのどちらもできなかった。
         raise remote_error
 
     async def _fetch_function_code(self, func_name: str) -> Optional[str]:
@@ -469,7 +442,6 @@ class Interpreter:
     async def _run_cached(self, func_name: str, code: str, arg_values: list[Any]) -> Any:
         """キャッシュ済み .ndn コードを引数付きでローカル実行する。"""
         from ..parser.parser import parse
-        # Resolve deferred arguments here only when execution falls back to local source.
         arg_values = [await self._eval_expr(value) if isinstance(value, ExpressInterest) else value
                       for value in arg_values]
         arg_dict = {f"arg{i}": v for i, v in enumerate(arg_values)}
