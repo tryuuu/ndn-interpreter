@@ -8,6 +8,23 @@ the Makefile also enables the optional Seed server.
 ```bash
 make all
 ```
+The Producer runs `examples/producer.py`, which serves fixed sample data at
+`/data/remote` and `/height/Mt.Fuji`. To run it directly from a checkout with
+Python dependencies installed and NFD running, use `python3 examples/producer.py`.
+
+## Serve a function over gRPC
+
+Install the optional gRPC dependencies with `pip install '.[grpc]'`, then run:
+
+```bash
+ndnc serve path/to/function.ndn --port 50051
+```
+
+`ndnc serve` requires a function source and starts the gRPC function server.
+The existing `ndnc serve --grpc ...` syntax is also accepted. To run the sample
+NDN Producer previously started by bare `ndnc serve`, use
+`python3 examples/producer.py` instead.
+
 ## Run examples
 Run the consumer in a container.
 ```bash

@@ -24,11 +24,16 @@ ndnc run path/to/script.ndn
 ndnc run path/to/script.ndn arg0 arg1
 ```
 
-### Start NDN server (producer)
+### Start a gRPC function server
 
 ```bash
-ndnc serve
+pip install 'ndnc[grpc]'
+ndnc serve path/to/function.ndn --port 50051
 ```
+
+`ndnc serve` requires a function source. The existing `--grpc` flag is accepted
+for compatibility. The fixed-data NDN Producer is a repository example: from a
+checkout with NFD running, start it with `python3 examples/producer.py`.
 
 ## Examples
 
@@ -39,7 +44,7 @@ let height = interest "/height/Mt.Fuji/"
 print height
 ```
 
-Fetch data and convert units with a local function:
+Fetch data and convert units with a registered remote function:
 
 ```ndn
 let height_m = interest "/height/Mt.Fuji/"
@@ -47,8 +52,9 @@ let height_ft = m_to_feet(height_m)
 print height_ft
 ```
 
-> These examples use locally registered data and run without NFD.
-> When NFD and NLSR are running, `interest` first checks local data, and if not found, fetches it over the NDN network transparently.
+> These examples require NFD and a Producer serving `/height/Mt.Fuji`, such as
+> `examples/producer.py`. The unit conversion example also requires a remote
+> function server providing `m_to_feet`.
 
 ## Requirements
 
