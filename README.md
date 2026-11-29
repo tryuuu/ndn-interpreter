@@ -51,6 +51,8 @@ is present, Make enables the `seed` Compose profile and retains the
 `docker compose --profile seed up -d --build` to include the local Seed server.
 The registration scripts below require that server; other remote function
 servers can be used independently.
+The registration scripts and `seed/test_seed.py` are also local-only files
+under `seed/` and are not included in new checkouts.
 
 Runtime image dependencies are defined in the root `requirements.txt`,
 independently of the local Seed files.
@@ -60,10 +62,10 @@ The seed server listens on the `/seed` prefix and accepts NDN function registrat
 ## Register functions
 
 ```bash
-python3 setup_seed_modify.py
+python3 seed/setup_seed_modify.py
 # example output: created: /remote_modify
 
-python3 setup_seed_feet.py
+python3 seed/setup_seed_feet.py
 # example output: created: /m_to_feet
 ```
 
