@@ -2,7 +2,8 @@ import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 
-from ndnc.interp.evaluator import Interpreter, make_ndn_app
+from ndnc.interp.evaluator import Interpreter
+from ndnc.interp.network import make_ndn_app
 from ndnc.parser.parser import parse
 from opentelemetry import trace
 
@@ -21,14 +22,12 @@ class DeployedFunction:
             program = parse(self.source)
             interpreter = Interpreter(
                 args={f'arg{i}': value for i, value in enumerate(args)},
-                base_dir=self.code_path.parent if self.code_path is not None else Path.cwd(),
             )
-            if not any(interpreter._has_interest(statement.expr) for statement in program):
+            if not interpreter.requires_network(program):
                 return await interpreter.exec_in_context(program, None)
 
             app = make_ndn_app()
-            interpreter.app = app
-            interpreter._register_local_data_routes()
+            interpreter.prepare_network(app)
             result = None
             execution_task = None
 
