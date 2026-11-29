@@ -17,9 +17,6 @@ def _load_grammar() -> str:
 	return grammar_path.read_text(encoding="utf-8")
 
 
-_PARSER = Lark(_load_grammar(), start="start", parser="lalr")
-
-
 class _BuildAST(Transformer):
 	@v_args(inline=True)
 	def assignment_stmt(self, let_token, identifier_token, expr: Expr):
@@ -97,7 +94,10 @@ class _BuildAST(Transformer):
 		else:
 			return [stmts]
 
+
+# Skip the intermediate parse tree and build the AST directly for better performance.
+_PARSER = Lark(_load_grammar(), start="start", parser="lalr", transformer=_BuildAST())
+
+
 def parse(source: str) -> Program:
-	tree = _PARSER.parse(source)
-	program: Program = _BuildAST().transform(tree)
-	return program
+	return _PARSER.parse(source)
