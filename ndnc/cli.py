@@ -27,7 +27,6 @@ def trace_run(source: Path):
         provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
         trace.set_tracer_provider(provider)
     try:
-        # Resume the Invoker's active span in this subprocess.
         context = TraceContextTextMapPropagator().extract({
             'traceparent': os.getenv('TRACEPARENT', ''),
             'tracestate': os.getenv('TRACESTATE', ''),
@@ -64,7 +63,6 @@ def main():
         with trace_run(args.source):
             code = args.source.read_text(encoding="utf-8")
             prog = parse(code)
-            # 位置引数を arg0, arg1, ... として Interpreter に渡す
             ndn_args = {f"arg{i}": v for i, v in enumerate(args.ndn_args)}
             result = Interpreter(args=ndn_args, base_dir=args.source.resolve().parent).run(prog)
             if args.output is not None:
