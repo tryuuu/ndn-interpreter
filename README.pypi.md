@@ -63,6 +63,22 @@ ndnc apply func/hello.py --requirements func/requirements.txt
 ndnc run path/to/script.ndn
 ```
 
+Like `apply`, `run` uses SSH host `ndnc` to create a Job in namespace `ndn`.
+The Invoker runs the script against the cluster's NFD selected by DHCP, then
+returns script stdout to the local terminal. `Running script...` appears on stderr
+every five seconds while waiting. No local NFD connection settings are needed.
+Only the script source is uploaded; local attachment files are not bundled.
+
+```bash
+ndnc run func/call-hello.ndn
+ndnc run path/to/script.ndn --output result.bin
+ndnc run path/to/script.ndn --result-file result.json
+```
+
+`--output` and `--result-file` save the return value on the local machine.
+The Job runs `/app/invoke.py` from the function-utils Invoker image. Rebuild and
+publish that image with `NDN_SCRIPT_ARGS` and `NDN_RESULT_FORMAT=json` support first.
+
 ### Run with arguments
 
 ```bash
@@ -108,12 +124,11 @@ print height_ft
 
 ## NDN Network Requirements
 
-To fetch data or execute functions over an actual NDN network, the following must be running on your machine:
+`ndnc apply` and `ndnc run` use the Kubernetes deployment through SSH host `ndnc`.
+The cluster must have Manager, Seed, DHCP, and NFD services configured, and the SSH
+user must be able to create/read Jobs and read Pod logs in namespace `ndn`.
 
-- **NFD** (NDN Forwarding Daemon) — handles NDN packet forwarding
-- **NLSR** (Named-data Link State Routing) — manages routing between NDN nodes
-
-Without these, `interest` expressions will fall back to local data only.
+Direct use of the Python interpreter API still requires its own NFD connection.
 
 Function calls use remote function endpoints. Request failures propagate as
 errors; ndnc does not fetch function source code or execute a local fallback.
