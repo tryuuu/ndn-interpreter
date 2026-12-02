@@ -86,15 +86,71 @@ def build_registration_job(source: Path) -> dict:
     }
 
 
+def build_registration_command() -> str:
+    kubectl = shlex.join(['kubectl', '--namespace', NAMESPACE, '--request-timeout=10s'])
+    return f'''set -eu
+job=$({kubectl} create -f - -o name)
+name=${{job#*/}}
+deadline=$(( $(date +%s) + 240 ))
+exit_code=0
+while true; do
+    status=$({kubectl} get "$job" -o 'jsonpath={{.status.conditions[?(@.status=="True")].type}}')
+    case "$status" in
+        *Complete*) break ;;
+        *Failed*) exit_code=1; break ;;
+    esac
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+        printf 'Timed out waiting for %s\\n' "$job" >&2
+        exit_code=1
+        break
+    fi
+    sleep 1
+done
+{kubectl} logs -l "job-name=$name" -c registerer --tail=-1
+if [ "$exit_code" -ne 0 ]; then
+    printf 'Registration Job %s did not complete successfully\\n' "$job" >&2
+fi
+exit "$exit_code"
+'''
+
+
+def print_placement_result(logs: str) -> None:
+    records = re.split(
+        r'(?m)(?=^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} (?:DEBUG|INFO|WARNING|ERROR|CRITICAL) )',
+        logs,
+    )
+    has_container_error = False
+    failure = None
+    for record in records:
+        if not record.strip():
+            continue
+        header = record.splitlines()[0]
+        if 'Function placement result:' in header:
+            print(header)
+            return
+        if 'ERROR Container ' in header and ' error log:' in header:
+            print(record.rstrip())
+            has_container_error = True
+        elif 'Function placement failed:' in header:
+            failure = header
+    if has_container_error:
+        raise RuntimeError(failure or 'Function placement failed')
+    raise RuntimeError(failure or 'Placement result not found in Registerer logs')
+
+
 def apply_function(source: Path) -> None:
     job = build_registration_job(source)
-    command = shlex.join(['kubectl', '--namespace', NAMESPACE, '--request-timeout=10s',
-                          'create', '-f', '-', '-o', 'name'])
+    command = build_registration_command()
     result = subprocess.run(
         ['ssh', '--', SSH_HOST, command],
         input=json.dumps(job),
-        capture_output=True, text=True, timeout=20,
+        capture_output=True, text=True, timeout=300,
     )
+    try:
+        print_placement_result(result.stdout)
+    except RuntimeError:
+        if result.returncode and result.stderr.strip():
+            raise RuntimeError(result.stderr.strip()) from None
+        raise
     if result.returncode:
-        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or 'kubectl failed')
-    print(result.stdout.strip())
+        raise RuntimeError(result.stderr.strip() or 'Registration Job failed')
