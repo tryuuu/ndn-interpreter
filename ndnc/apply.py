@@ -14,7 +14,9 @@ NAMESPACE = 'ndn'
 SSH_HOST = 'ndnc'
 
 
-def build_registration_job(source: Path) -> dict:
+def build_registration_job(source: Path, *, memory: str | None = None,
+                           cpu: str | None = None, bandwidth: str | None = None,
+                           requirements_path: Path | None = None) -> dict:
     runtime = {'.py': 'python', '.ndn': 'ndn'}.get(source.suffix)
     if runtime is None:
         raise ValueError('Function source must be a .py or .ndn file')
@@ -25,8 +27,9 @@ def build_registration_job(source: Path) -> dict:
     if not code.strip() or '\x00' in code:
         raise ValueError('Function source must be nonempty text without NUL characters')
     requirements = []
-    requirements_path = source.with_suffix('.requirements.txt')
-    if runtime == 'python' and requirements_path.exists():
+    if requirements_path is not None and runtime != 'python':
+        raise ValueError('--requirements is supported only for Python functions')
+    if requirements_path is not None:
         requirements = [line.strip() for line in requirements_path.read_text(encoding='utf-8').splitlines()
                         if line.strip() and not line.lstrip().startswith('#')]
         if any('\x00' in line for line in requirements):
@@ -46,6 +49,11 @@ def build_registration_job(source: Path) -> dict:
         'OTEL_SERVICE_NAME': 'registerer',
         'OTEL_EXPORTER_OTLP_ENDPOINT': 'http://jaeger.jaeger.svc.cluster.local:4318',
     }
+    for resource, value in {'memory': memory, 'cpu': cpu, 'bandwidth': bandwidth}.items():
+        if value is not None:
+            if value not in ('high', 'medium', 'low'):
+                raise ValueError(f'{resource} preference must be high, medium, or low')
+            env[f'FUNCTION_PREFERENCE_{resource.upper()}'] = value
     slug = re.sub(r'[^a-z0-9-]', '-', name.lower()).strip('-')[:30] or 'function'
     return {
         'apiVersion': 'batch/v1',
@@ -90,8 +98,10 @@ def build_registration_command() -> str:
     kubectl = shlex.join(['kubectl', '--namespace', NAMESPACE, '--request-timeout=10s'])
     return f'''set -eu
 job=$({kubectl} create -f - -o name)
+printf 'Applying function...\\n' >&2
 name=${{job#*/}}
 deadline=$(( $(date +%s) + 240 ))
+next_progress=$(( $(date +%s) + 5 ))
 exit_code=0
 while true; do
     status=$({kubectl} get "$job" -o 'jsonpath={{.status.conditions[?(@.status=="True")].type}}')
@@ -99,10 +109,15 @@ while true; do
         *Complete*) break ;;
         *Failed*) exit_code=1; break ;;
     esac
-    if [ "$(date +%s)" -ge "$deadline" ]; then
+    now=$(date +%s)
+    if [ "$now" -ge "$deadline" ]; then
         printf 'Timed out waiting for %s\\n' "$job" >&2
         exit_code=1
         break
+    fi
+    if [ "$now" -ge "$next_progress" ]; then
+        printf 'Applying function...\\n' >&2
+        next_progress=$(( now + 5 ))
     fi
     sleep 1
 done
@@ -125,7 +140,7 @@ def print_placement_result(logs: str) -> None:
         if not record.strip():
             continue
         header = record.splitlines()[0]
-        if 'Function placement result:' in header:
+        if ' INFO Function placement result:' in header:
             print(header)
             return
         if 'ERROR Container ' in header and ' error log:' in header:
@@ -138,19 +153,22 @@ def print_placement_result(logs: str) -> None:
     raise RuntimeError(failure or 'Placement result not found in Registerer logs')
 
 
-def apply_function(source: Path) -> None:
-    job = build_registration_job(source)
+def apply_function(source: Path, *, memory: str | None = None,
+                   cpu: str | None = None, bandwidth: str | None = None,
+                   requirements_path: Path | None = None) -> None:
+    job = build_registration_job(source, memory=memory, cpu=cpu, bandwidth=bandwidth,
+                                 requirements_path=requirements_path)
     command = build_registration_command()
     result = subprocess.run(
         ['ssh', '--', SSH_HOST, command],
         input=json.dumps(job),
-        capture_output=True, text=True, timeout=300,
+        stdout=subprocess.PIPE, text=True, timeout=300,
     )
     try:
         print_placement_result(result.stdout)
     except RuntimeError:
-        if result.returncode and result.stderr.strip():
-            raise RuntimeError(result.stderr.strip()) from None
+        if result.returncode:
+            raise RuntimeError('Registration Job failed') from None
         raise
     if result.returncode:
-        raise RuntimeError(result.stderr.strip() or 'Registration Job failed')
+        raise RuntimeError('Registration Job failed')

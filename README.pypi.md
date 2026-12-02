@@ -28,15 +28,31 @@ ndnc apply func/hello.py
 
 Uses kubectl on the SSH host `ndnc` to create a function-utils Registerer Job in
 namespace `ndn`. It waits for the Job to finish and prints only the
-`Function placement result:` log line to stdout. On placement failure, container
+`Function placement result:` log line to stdout. `Applying function...` is printed
+to stderr after Job creation and every five seconds while waiting. On placement failure, container
 error logs, including multiline details, are printed to stdout. Failures return a
 nonzero exit status with a message on stderr. Requires permission to create/read
 Jobs and read Pod logs.
 The filename determines the function
-name (`hello`); preferences default to `medium`. Requires SSH access, remote `kubectl`, and an existing
+name (`hello`); preferences default to `medium`. Override individual preferences
+with `--cpu`, `--memory`, or `--bandwidth` (`high`, `medium`, or `low`); unspecified
+preferences remain `medium`.
+
+```bash
+ndnc apply func/hello.py --requirements func/requirements.txt --cpu high --memory low --bandwidth high
+```
+
+Requires SSH access, remote `kubectl`, and an existing
 NDN deployment with Manager, Seed, and DHCP services. Python functions must define
-`execute(input_bytes, args)` and return `str`, `bytes`, or `None`. An adjacent
-`hello.requirements.txt` supplies dependencies; attachment files are not bundled.
+`execute(input_bytes, args)` and return `str`, `bytes`, or `None`.
+Use `--requirements path/to/requirements.txt` when dependencies are needed.
+Without it, no dependencies are added. A specified file must exist.
+Attachment files are not bundled.
+
+```bash
+ndnc apply func/hello.py --requirements func/requirements.txt
+```
+
 `.ndn` sources are also supported. Completed Jobs are cleaned up after one hour.
 
 ### Run a `.ndn` script
