@@ -3,15 +3,12 @@ from __future__ import annotations
 
 import json
 import re
-import shlex
 import subprocess
 from pathlib import Path
 
+from .kubernetes import SSH_HOST, build_job, build_job_command
 
 REGISTERER_IMAGE = 'ghcr.io/nakazato-lab/function-utils/ndn-function-registerer:latest'
-DHCP_IMAGE = 'ghcr.io/nakazato-lab/ndn-dhcp/ndn-dhcp-client:latest'
-NAMESPACE = 'ndn'
-SSH_HOST = 'ndnc'
 
 
 def build_registration_job(source: Path, *, memory: str | None = None,
@@ -54,79 +51,12 @@ def build_registration_job(source: Path, *, memory: str | None = None,
             if value not in ('high', 'medium', 'low'):
                 raise ValueError(f'{resource} preference must be high, medium, or low')
             env[f'FUNCTION_PREFERENCE_{resource.upper()}'] = value
-    slug = re.sub(r'[^a-z0-9-]', '-', name.lower()).strip('-')[:30] or 'function'
-    return {
-        'apiVersion': 'batch/v1',
-        'kind': 'Job',
-        'metadata': {'generateName': f'ndnc-register-{slug}-', 'namespace': NAMESPACE},
-        'spec': {
-            'backoffLimit': 2,
-            'activeDeadlineSeconds': 180,
-            'ttlSecondsAfterFinished': 3600,
-            'template': {
-                'metadata': {'labels': {'app': 'function-register'}},
-                'spec': {
-                    'restartPolicy': 'Never',
-                    'topologySpreadConstraints': [{
-                        'maxSkew': 1, 'topologyKey': 'kubernetes.io/hostname',
-                        'whenUnsatisfiable': 'ScheduleAnyway',
-                        'labelSelector': {'matchLabels': {'app': 'function-register'}},
-                    }],
-                    'initContainers': [{
-                        'name': 'nfd-address', 'image': DHCP_IMAGE, 'imagePullPolicy': 'Always',
-                        'env': [{'name': 'NODE_NAME', 'valueFrom': {
-                            'fieldRef': {'fieldPath': 'spec.nodeName'}}}],
-                        'volumeMounts': [{'name': 'nfd-endpoint', 'mountPath': '/etc/ndn-config'}],
-                    }],
-                    'containers': [{
-                        'name': 'registerer', 'image': REGISTERER_IMAGE, 'imagePullPolicy': 'Always',
-                        'command': ['python', '-u', '/app/register.py'],
-                        # Kubernetes expands $(VAR) in env values; escape source literally.
-                        'env': [{'name': key, 'value': value.replace('$', '$$')}
-                                for key, value in env.items()],
-                        'volumeMounts': [{'name': 'nfd-endpoint', 'mountPath': '/etc/ndn-config',
-                                          'readOnly': True}],
-                    }],
-                    'volumes': [{'name': 'nfd-endpoint', 'emptyDir': {}}],
-                },
-            },
-        },
-    }
+    return build_job(name, 'register', REGISTERER_IMAGE,
+                     ['python', '-u', '/app/register.py'], env, deadline=180)
 
 
 def build_registration_command() -> str:
-    kubectl = shlex.join(['kubectl', '--namespace', NAMESPACE, '--request-timeout=10s'])
-    return f'''set -eu
-job=$({kubectl} create -f - -o name)
-printf 'Applying function...\\n' >&2
-name=${{job#*/}}
-deadline=$(( $(date +%s) + 240 ))
-next_progress=$(( $(date +%s) + 5 ))
-exit_code=0
-while true; do
-    status=$({kubectl} get "$job" -o 'jsonpath={{.status.conditions[?(@.status=="True")].type}}')
-    case "$status" in
-        *Complete*) break ;;
-        *Failed*) exit_code=1; break ;;
-    esac
-    now=$(date +%s)
-    if [ "$now" -ge "$deadline" ]; then
-        printf 'Timed out waiting for %s\\n' "$job" >&2
-        exit_code=1
-        break
-    fi
-    if [ "$now" -ge "$next_progress" ]; then
-        printf 'Applying function...\\n' >&2
-        next_progress=$(( now + 5 ))
-    fi
-    sleep 1
-done
-{kubectl} logs -l "job-name=$name" -c registerer --tail=-1
-if [ "$exit_code" -ne 0 ]; then
-    printf 'Registration Job %s did not complete successfully\\n' "$job" >&2
-fi
-exit "$exit_code"
-'''
+    return build_job_command('registerer', 'Applying function...', timeout=240)
 
 
 def print_placement_result(logs: str) -> None:
