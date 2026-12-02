@@ -40,14 +40,19 @@ ndnc apply func/hello.py
 ```
 
 Runs `kubectl` over SSH on host `ndnc`, creates a function-utils Registerer
-Job in the `ndn` namespace using the remote kubectl context, and returns after Job creation. The function name is the filename
+Job in the `ndn` namespace using the remote kubectl context. It waits for the Job to
+finish and prints only the `Function placement result:` log line to stdout.
+Container error logs, including multiline details, are printed to stdout on
+placement failure. Failures return a nonzero exit status with a message on stderr.
+The function name is the filename
 without its extension (`hello`); `.py` and `.ndn` select the Python and NDN
 runtimes. CPU, memory, and bandwidth preferences default to `medium`.
 Python functions must define `execute(input_bytes, args)` and return `str`,
 `bytes`, or `None`. An adjacent `hello.requirements.txt` supplies Python dependencies.
 Only the selected source file is uploaded; local attachment files are not bundled.
 
-Requires SSH access, `kubectl` on the SSH host, access to create Jobs in the namespace, and the existing
+Requires SSH access, `kubectl` on the SSH host, access to create/read Jobs and read
+Pod logs in the namespace, and the existing
 Manager, Seed, and NDN DHCP services. Completed Jobs are cleaned up after one hour.
 
 ## Run examples
