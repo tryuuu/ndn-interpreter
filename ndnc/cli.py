@@ -59,6 +59,9 @@ def main():
 
     ap_apply = sub.add_parser("apply", help="Register a local function using a Kubernetes Registerer Job")
     ap_apply.add_argument("source", type=Path, help="Python or NDN function source")
+    for resource in ("memory", "cpu", "bandwidth"):
+        ap_apply.add_argument(f"--{resource}", choices=("high", "medium", "low"),
+                             help=f"Override the {resource} preference (default: medium)")
 
     args = ap.parse_args()
 
@@ -86,7 +89,7 @@ def main():
         from .apply import apply_function
 
         try:
-            apply_function(args.source)
+            apply_function(args.source, memory=args.memory, cpu=args.cpu, bandwidth=args.bandwidth)
         except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             ap.exit(1, f'ndnc apply: {exc}\n')
         except KeyboardInterrupt:

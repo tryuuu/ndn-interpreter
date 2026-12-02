@@ -34,7 +34,15 @@ error logs, including multiline details, are printed to stdout. Failures return 
 nonzero exit status with a message on stderr. Requires permission to create/read
 Jobs and read Pod logs.
 The filename determines the function
-name (`hello`); preferences default to `medium`. Requires SSH access, remote `kubectl`, and an existing
+name (`hello`); preferences default to `medium`. Override individual preferences
+with `--cpu`, `--memory`, or `--bandwidth` (`high`, `medium`, or `low`); unspecified
+preferences remain `medium`.
+
+```bash
+ndnc apply func/hello.py --cpu high --memory low --bandwidth high
+```
+
+Requires SSH access, remote `kubectl`, and an existing
 NDN deployment with Manager, Seed, and DHCP services. Python functions must define
 `execute(input_bytes, args)` and return `str`, `bytes`, or `None`. An adjacent
 `hello.requirements.txt` supplies dependencies; attachment files are not bundled.
