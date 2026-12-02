@@ -19,7 +19,7 @@ Create a local function under `func/`, which is ignored by Git in this repositor
 ```bash
 mkdir -p func
 cat > func/hello.py <<'PY'
-def execute(input_bytes, args):
+def main(input_bytes, args):
     return "hello world!"
 PY
 
@@ -43,8 +43,10 @@ ndnc apply func/hello.py --requirements func/requirements.txt --cpu high --memor
 ```
 
 Requires SSH access, remote `kubectl`, and an existing
-NDN deployment with Manager, Seed, and DHCP services. Python functions must define
-`execute(input_bytes, args)` and return `str`, `bytes`, or `None`.
+NDN deployment with Manager, Seed, and DHCP services. Python functions define
+`main(input_bytes, args)` and return `str`, `bytes`, or `None`.
+Existing `execute(input_bytes, args)` functions are also supported; `main` takes
+precedence when both are defined. This requires the updated Python function runtime image.
 Use `--requirements path/to/requirements.txt` when dependencies are needed.
 Without it, no dependencies are added. A specified file must exist.
 Attachment files are not bundled.
