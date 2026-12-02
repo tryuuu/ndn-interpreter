@@ -10,7 +10,7 @@ def main():
     ap = argparse.ArgumentParser(prog="ndnc", description="NDN DSL interpreter")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    ap_run = sub.add_parser("run", help="Run a .ndn file using a Kubernetes Invoker Job")
+    ap_run = sub.add_parser("run", help="Run a .ndn file using an existing connection to the cluster NFD")
     ap_run.add_argument("source", type=Path)
     ap_run.add_argument("--result-file", type=Path,
                         help="Write the result as JSON (binary results use a base64 object), separately from stdout")
@@ -42,7 +42,7 @@ def main():
         except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             ap.exit(1, f'ndnc run: {exc}\n')
         except KeyboardInterrupt:
-            ap.exit(130, 'ndnc run: interrupted; the Invoker Job may still be running\n')
+            ap.exit(130, 'ndnc run: interrupted\n')
     elif args.cmd == "serve":
         from .grpc_server import serve
         logging.basicConfig(level=logging.INFO)

@@ -63,11 +63,9 @@ ndnc apply func/hello.py --requirements func/requirements.txt
 ndnc run path/to/script.ndn
 ```
 
-Like `apply`, `run` uses SSH host `ndnc` to create a Job in namespace `ndn`.
-The Invoker runs the script against the cluster's NFD selected by DHCP, then
-returns script stdout to the local terminal. `Running script...` appears on stderr
-every five seconds while waiting. No local NFD connection settings are needed.
-Only the script source is uploaded; local attachment files are not bundled.
+`run` executes locally through an existing NFD tunnel at `tcp4://127.0.0.1:16363`.
+Output appears directly in the terminal. It does not create an Invoker Job or
+open another SSH tunnel.
 
 ```bash
 ndnc run func/call-hello.ndn
@@ -76,8 +74,16 @@ ndnc run path/to/script.ndn --result-file result.json
 ```
 
 `--output` and `--result-file` save the return value on the local machine.
-The Job runs `/app/invoke.py` from the function-utils Invoker image. Rebuild and
-publish that image with `NDN_SCRIPT_ARGS` and `NDN_RESULT_FORMAT=json` support first.
+Keep this tunnel running in another terminal:
+
+```bash
+ssh -T -o ExitOnForwardFailure=yes \\
+    -L 127.0.0.1:16363:127.0.0.1:6363 ndnc \\
+    'kubectl -n ndn port-forward --address 127.0.0.1 svc/nfd-peer-0 6363:6363'
+```
+
+`NDN_CLIENT_TRANSPORT` overrides the default connection. `NDN_ROUTER_PREFIX`
+defaults to `/ndn-router-0`, matching `nfd-peer-0`, and can also be overridden.
 
 ### Run with arguments
 
@@ -124,9 +130,10 @@ print height_ft
 
 ## NDN Network Requirements
 
-`ndnc apply` and `ndnc run` use the Kubernetes deployment through SSH host `ndnc`.
-The cluster must have Manager, Seed, DHCP, and NFD services configured, and the SSH
-user must be able to create/read Jobs and read Pod logs in namespace `ndn`.
+`ndnc apply` creates a Registerer Job through SSH host `ndnc` and requires Manager,
+Seed, DHCP, and NFD services in the cluster, plus permission to create/read Jobs
+and read Pod logs. `ndnc run` uses the existing NFD tunnel; it requires no Invoker
+Job or Invoker image.
 
 Direct use of the Python interpreter API still requires its own NFD connection.
 
