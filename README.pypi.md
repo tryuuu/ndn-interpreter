@@ -12,6 +12,28 @@ pip install ndnc
 
 ## Usage
 
+### Register a function on Kubernetes
+
+Create a local function under `func/`, which is ignored by Git in this repository:
+
+```bash
+mkdir -p func
+cat > func/hello.py <<'PY'
+def execute(input_bytes, args):
+    return "hello world!"
+PY
+
+ndnc apply func/hello.py
+```
+
+Uses kubectl on the SSH host `ndnc` to create a function-utils Registerer Job in
+namespace `ndn` and returns after Job creation. The filename determines the function
+name (`hello`); preferences default to `medium`. Requires SSH access, remote `kubectl`, and an existing
+NDN deployment with Manager, Seed, and DHCP services. Python functions must define
+`execute(input_bytes, args)` and return `str`, `bytes`, or `None`. An adjacent
+`hello.requirements.txt` supplies dependencies; attachment files are not bundled.
+`.ndn` sources are also supported. Completed Jobs are cleaned up after one hour.
+
 ### Run a `.ndn` script
 
 ```bash

@@ -5,20 +5,20 @@ import logging
 import base64
 import json
 import os
+import subprocess
 from contextlib import contextmanager
 from pathlib import Path
-from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
-from .parser.parser import parse
-from .interp.evaluator import Interpreter
 
 
 @contextmanager
 def trace_run(source: Path):
+    from opentelemetry import trace
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+
     provider = None
     if os.getenv('OTEL_EXPORTER_OTLP_ENDPOINT'):
         provider = TracerProvider(resource=Resource.create({
@@ -57,9 +57,15 @@ def main():
     ap_serve.add_argument("--grpc", action="store_true", help="Serve over gRPC (the default; accepted for compatibility)")
     ap_serve.add_argument("--port", type=int, default=50051, help="gRPC listen port")
 
+    ap_apply = sub.add_parser("apply", help="Register a local function using a Kubernetes Registerer Job")
+    ap_apply.add_argument("source", type=Path, help="Python or NDN function source")
+
     args = ap.parse_args()
 
     if args.cmd == "run":
+        from .parser.parser import parse
+        from .interp.evaluator import Interpreter
+
         with trace_run(args.source):
             code = args.source.read_text(encoding="utf-8")
             prog = parse(code)
@@ -76,6 +82,15 @@ def main():
         from .grpc_server import serve
         logging.basicConfig(level=logging.INFO)
         asyncio.run(serve(args.port, args.source))
+    elif args.cmd == "apply":
+        from .apply import apply_function
+
+        try:
+            apply_function(args.source)
+        except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            ap.exit(1, f'ndnc apply: {exc}\n')
+        except KeyboardInterrupt:
+            ap.exit(130, 'ndnc apply: interrupted; the registration Job may still be running\n')
 
 
 if __name__ == "__main__":
