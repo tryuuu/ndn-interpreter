@@ -90,8 +90,10 @@ def build_registration_command() -> str:
     kubectl = shlex.join(['kubectl', '--namespace', NAMESPACE, '--request-timeout=10s'])
     return f'''set -eu
 job=$({kubectl} create -f - -o name)
+printf 'Applying function...\\n' >&2
 name=${{job#*/}}
 deadline=$(( $(date +%s) + 240 ))
+next_progress=$(( $(date +%s) + 5 ))
 exit_code=0
 while true; do
     status=$({kubectl} get "$job" -o 'jsonpath={{.status.conditions[?(@.status=="True")].type}}')
@@ -99,10 +101,15 @@ while true; do
         *Complete*) break ;;
         *Failed*) exit_code=1; break ;;
     esac
-    if [ "$(date +%s)" -ge "$deadline" ]; then
+    now=$(date +%s)
+    if [ "$now" -ge "$deadline" ]; then
         printf 'Timed out waiting for %s\\n' "$job" >&2
         exit_code=1
         break
+    fi
+    if [ "$now" -ge "$next_progress" ]; then
+        printf 'Applying function...\\n' >&2
+        next_progress=$(( now + 5 ))
     fi
     sleep 1
 done
@@ -125,7 +132,7 @@ def print_placement_result(logs: str) -> None:
         if not record.strip():
             continue
         header = record.splitlines()[0]
-        if 'Function placement result:' in header:
+        if ' INFO Function placement result:' in header:
             print(header)
             return
         if 'ERROR Container ' in header and ' error log:' in header:
@@ -144,13 +151,13 @@ def apply_function(source: Path) -> None:
     result = subprocess.run(
         ['ssh', '--', SSH_HOST, command],
         input=json.dumps(job),
-        capture_output=True, text=True, timeout=300,
+        stdout=subprocess.PIPE, text=True, timeout=300,
     )
     try:
         print_placement_result(result.stdout)
     except RuntimeError:
-        if result.returncode and result.stderr.strip():
-            raise RuntimeError(result.stderr.strip()) from None
+        if result.returncode:
+            raise RuntimeError('Registration Job failed') from None
         raise
     if result.returncode:
-        raise RuntimeError(result.stderr.strip() or 'Registration Job failed')
+        raise RuntimeError('Registration Job failed')
