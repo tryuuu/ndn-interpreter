@@ -48,6 +48,13 @@ placement failure. Failures return a nonzero exit status with a message on stder
 The function name is the filename
 without its extension (`hello`); `.py` and `.ndn` select the Python and NDN
 runtimes. CPU, memory, and bandwidth preferences default to `medium`.
+Override individual preferences with `--cpu`, `--memory`, or `--bandwidth`, using
+`high`, `medium`, or `low`. Unspecified preferences remain `medium`.
+
+```bash
+ndnc apply func/hello.py --cpu high --memory low --bandwidth high
+```
+
 Python functions must define `execute(input_bytes, args)` and return `str`,
 `bytes`, or `None`. An adjacent `hello.requirements.txt` supplies Python dependencies.
 Only the selected source file is uploaded; local attachment files are not bundled.

@@ -14,7 +14,8 @@ NAMESPACE = 'ndn'
 SSH_HOST = 'ndnc'
 
 
-def build_registration_job(source: Path) -> dict:
+def build_registration_job(source: Path, *, memory: str | None = None,
+                           cpu: str | None = None, bandwidth: str | None = None) -> dict:
     runtime = {'.py': 'python', '.ndn': 'ndn'}.get(source.suffix)
     if runtime is None:
         raise ValueError('Function source must be a .py or .ndn file')
@@ -46,6 +47,11 @@ def build_registration_job(source: Path) -> dict:
         'OTEL_SERVICE_NAME': 'registerer',
         'OTEL_EXPORTER_OTLP_ENDPOINT': 'http://jaeger.jaeger.svc.cluster.local:4318',
     }
+    for resource, value in {'memory': memory, 'cpu': cpu, 'bandwidth': bandwidth}.items():
+        if value is not None:
+            if value not in ('high', 'medium', 'low'):
+                raise ValueError(f'{resource} preference must be high, medium, or low')
+            env[f'FUNCTION_PREFERENCE_{resource.upper()}'] = value
     slug = re.sub(r'[^a-z0-9-]', '-', name.lower()).strip('-')[:30] or 'function'
     return {
         'apiVersion': 'batch/v1',
@@ -145,8 +151,9 @@ def print_placement_result(logs: str) -> None:
     raise RuntimeError(failure or 'Placement result not found in Registerer logs')
 
 
-def apply_function(source: Path) -> None:
-    job = build_registration_job(source)
+def apply_function(source: Path, *, memory: str | None = None,
+                   cpu: str | None = None, bandwidth: str | None = None) -> None:
+    job = build_registration_job(source, memory=memory, cpu=cpu, bandwidth=bandwidth)
     command = build_registration_command()
     result = subprocess.run(
         ['ssh', '--', SSH_HOST, command],
