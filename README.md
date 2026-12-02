@@ -71,29 +71,33 @@ Requires SSH access, `kubectl` on the SSH host, access to create/read Jobs and r
 Pod logs in the namespace, and the existing
 Manager, Seed, and NDN DHCP services. Completed Jobs are cleaned up after one hour.
 
-## Run examples
-Run the consumer in a container.
+## Run a script on Kubernetes
+
 ```bash
-make run
+ndnc run func/call-hello.ndn
 ```
 
-Fetch local data:
+Like `apply`, `run` uses SSH host `ndnc` to create an Invoker Job in namespace
+`ndn`. The Job uses DHCP to select the cluster's NFD, runs the local script source,
+then returns script stdout to the local terminal. `Running script...` appears on
+stderr every five seconds while waiting. No local NFD connection settings are needed.
+Only the script source is uploaded; local attachment files are not bundled.
+
+Arguments and result files are supported:
+
 ```bash
-make run S=examples/local.ndn
-# example output: data from local
+ndnc run path/to/script.ndn 10 20
+ndnc run func/call-hello.ndn --result-file result.json
+ndnc run func/call-hello.ndn --output result.txt
 ```
 
-Fetch remote data via NFD:
-```bash
-make run S=examples/remote.ndn
-# example output: data from remote
-```
+Output files are saved locally and contain the script's return value. Use `print`
+to display a value in the terminal and `return` to save it with `--output` or
+`--result-file`.
 
-With a local Seed server, call a registered remote function (`remote_modify`):
-```bash
-make run S=examples/remote_modify.ndn
-# example output: data from local modified
-```
+The Job runs `/app/invoke.py` from the function-utils Invoker image. Rebuild and
+publish that image with support for `NDN_SCRIPT_ARGS` and `NDN_RESULT_FORMAT=json`
+before using this command.
 
 ## Check Logs
 ```bash

@@ -2,48 +2,15 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-import base64
-import json
-import os
 import subprocess
-from contextlib import contextmanager
 from pathlib import Path
-
-
-@contextmanager
-def trace_run(source: Path):
-    from opentelemetry import trace
-    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-    from opentelemetry.sdk.resources import Resource
-    from opentelemetry.sdk.trace import TracerProvider
-    from opentelemetry.sdk.trace.export import BatchSpanProcessor
-    from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
-
-    provider = None
-    if os.getenv('OTEL_EXPORTER_OTLP_ENDPOINT'):
-        provider = TracerProvider(resource=Resource.create({
-            'service.name': os.getenv('OTEL_SERVICE_NAME', 'ndn-interpreter'),
-        }))
-        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
-        trace.set_tracer_provider(provider)
-    try:
-        context = TraceContextTextMapPropagator().extract({
-            'traceparent': os.getenv('TRACEPARENT', ''),
-            'tracestate': os.getenv('TRACESTATE', ''),
-        })
-        with trace.get_tracer(__name__).start_as_current_span(
-                'ndnc.run', context=context, attributes={'ndn.script.name': source.name}):
-            yield
-    finally:
-        if provider is not None:
-            provider.shutdown()
 
 
 def main():
     ap = argparse.ArgumentParser(prog="ndnc", description="NDN DSL interpreter")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    ap_run = sub.add_parser("run", help="Interpret and run a .ndn file")
+    ap_run = sub.add_parser("run", help="Run a .ndn file using a Kubernetes Invoker Job")
     ap_run.add_argument("source", type=Path)
     ap_run.add_argument("--result-file", type=Path,
                         help="Write the result as JSON (binary results use a base64 object), separately from stdout")
@@ -68,21 +35,14 @@ def main():
     args = ap.parse_args()
 
     if args.cmd == "run":
-        from .parser.parser import parse
-        from .interp.evaluator import Interpreter
+        from .run import run_script
 
-        with trace_run(args.source):
-            code = args.source.read_text(encoding="utf-8")
-            prog = parse(code)
-            ndn_args = {f"arg{i}": v for i, v in enumerate(args.ndn_args)}
-            result = Interpreter(args=ndn_args).run(prog)
-            if args.output is not None:
-                data = result if isinstance(result, bytes) else ('' if result is None else str(result)).encode('utf-8')
-                args.output.write_bytes(data)
-            if args.result_file is not None:
-                if isinstance(result, bytes):
-                    result = {"encoding": "base64", "data": base64.b64encode(result).decode("ascii")}
-                args.result_file.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+        try:
+            run_script(args.source, args.ndn_args, output=args.output, result_file=args.result_file)
+        except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            ap.exit(1, f'ndnc run: {exc}\n')
+        except KeyboardInterrupt:
+            ap.exit(130, 'ndnc run: interrupted; the Invoker Job may still be running\n')
     elif args.cmd == "serve":
         from .grpc_server import serve
         logging.basicConfig(level=logging.INFO)
