@@ -32,7 +32,7 @@ Create a local function under `func/`, which is ignored by Git:
 ```bash
 mkdir -p func
 cat > func/hello.py <<'PY'
-def main(input_bytes, args):
+def main():
     return "hello world!"
 PY
 
@@ -55,8 +55,9 @@ Override individual preferences with `--cpu`, `--memory`, or `--bandwidth`, usin
 ndnc apply func/hello.py --requirements func/requirements.txt --cpu high --memory low --bandwidth high
 ```
 
-Python functions define `main(input_bytes, args)` and return `str`, `bytes`, or
-`None`. Existing `execute(input_bytes, args)` functions are also supported;
+Python functions define `main()` or `main(input_bytes, args)` and return `str`,
+`bytes`, or `None`. Use the two-argument form to receive binary input and arguments.
+Existing `execute(input_bytes, args)` functions are also supported;
 `main` takes precedence when both are defined. This requires the updated Python
 function runtime image. Use `--requirements path/to/requirements.txt` when dependencies
 are needed. Without it, no dependencies are added. A specified file must exist.
