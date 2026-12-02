@@ -42,7 +42,7 @@ ndnc apply func/hello.py
 Runs `kubectl` over SSH on host `ndnc`, creates a function-utils Registerer
 Job in the `ndn` namespace using the remote kubectl context. It waits for the Job to
 finish and prints only the `Function placement result:` log line to stdout.
-`Applying function...` is printed to stderr immediately after Job creation.
+`Applying function...` is printed to stderr after Job creation and every five seconds while waiting.
 Container error logs, including multiline details, are printed to stdout on
 placement failure. Failures return a nonzero exit status with a message on stderr.
 The function name is the filename

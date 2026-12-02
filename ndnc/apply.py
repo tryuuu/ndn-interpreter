@@ -93,6 +93,7 @@ job=$({kubectl} create -f - -o name)
 printf 'Applying function...\\n' >&2
 name=${{job#*/}}
 deadline=$(( $(date +%s) + 240 ))
+next_progress=$(( $(date +%s) + 5 ))
 exit_code=0
 while true; do
     status=$({kubectl} get "$job" -o 'jsonpath={{.status.conditions[?(@.status=="True")].type}}')
@@ -100,10 +101,15 @@ while true; do
         *Complete*) break ;;
         *Failed*) exit_code=1; break ;;
     esac
-    if [ "$(date +%s)" -ge "$deadline" ]; then
+    now=$(date +%s)
+    if [ "$now" -ge "$deadline" ]; then
         printf 'Timed out waiting for %s\\n' "$job" >&2
         exit_code=1
         break
+    fi
+    if [ "$now" -ge "$next_progress" ]; then
+        printf 'Applying function...\\n' >&2
+        next_progress=$(( now + 5 ))
     fi
     sleep 1
 done
