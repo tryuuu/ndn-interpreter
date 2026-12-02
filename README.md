@@ -71,17 +71,15 @@ Requires SSH access, `kubectl` on the SSH host, access to create/read Jobs and r
 Pod logs in the namespace, and the existing
 Manager, Seed, and NDN DHCP services. Completed Jobs are cleaned up after one hour.
 
-## Run a script on Kubernetes
+## Run a script through the cluster NFD
 
 ```bash
 ndnc run func/call-hello.ndn
 ```
 
-Like `apply`, `run` uses SSH host `ndnc` to create an Invoker Job in namespace
-`ndn`. The Job uses DHCP to select the cluster's NFD, runs the local script source,
-then returns script stdout to the local terminal. `Running script...` appears on
-stderr every five seconds while waiting. No local NFD connection settings are needed.
-Only the script source is uploaded; local attachment files are not bundled.
+`run` executes the script locally through the existing NFD tunnel at
+`tcp4://127.0.0.1:16363`. Script output appears directly in the local terminal.
+It does not create an Invoker Job or open another SSH tunnel.
 
 Arguments and result files are supported:
 
@@ -95,9 +93,16 @@ Output files are saved locally and contain the script's return value. Use `print
 to display a value in the terminal and `return` to save it with `--output` or
 `--result-file`.
 
-The Job runs `/app/invoke.py` from the function-utils Invoker image. Rebuild and
-publish that image with support for `NDN_SCRIPT_ARGS` and `NDN_RESULT_FORMAT=json`
-before using this command.
+Keep this tunnel running in another terminal before making network calls:
+
+```bash
+ssh -T -o ExitOnForwardFailure=yes \\
+    -L 127.0.0.1:16363:127.0.0.1:6363 ndnc \\
+    'kubectl -n ndn port-forward --address 127.0.0.1 svc/nfd-peer-0 6363:6363'
+```
+
+`NDN_CLIENT_TRANSPORT` overrides the default connection. `NDN_ROUTER_PREFIX`
+defaults to `/ndn-router-0`, matching `nfd-peer-0`, and can also be overridden.
 
 ## Check Logs
 ```bash
