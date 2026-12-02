@@ -15,7 +15,8 @@ SSH_HOST = 'ndnc'
 
 
 def build_registration_job(source: Path, *, memory: str | None = None,
-                           cpu: str | None = None, bandwidth: str | None = None) -> dict:
+                           cpu: str | None = None, bandwidth: str | None = None,
+                           requirements_path: Path | None = None) -> dict:
     runtime = {'.py': 'python', '.ndn': 'ndn'}.get(source.suffix)
     if runtime is None:
         raise ValueError('Function source must be a .py or .ndn file')
@@ -26,8 +27,9 @@ def build_registration_job(source: Path, *, memory: str | None = None,
     if not code.strip() or '\x00' in code:
         raise ValueError('Function source must be nonempty text without NUL characters')
     requirements = []
-    requirements_path = source.with_suffix('.requirements.txt')
-    if runtime == 'python' and requirements_path.exists():
+    if requirements_path is not None and runtime != 'python':
+        raise ValueError('--requirements is supported only for Python functions')
+    if requirements_path is not None:
         requirements = [line.strip() for line in requirements_path.read_text(encoding='utf-8').splitlines()
                         if line.strip() and not line.lstrip().startswith('#')]
         if any('\x00' in line for line in requirements):
@@ -152,8 +154,10 @@ def print_placement_result(logs: str) -> None:
 
 
 def apply_function(source: Path, *, memory: str | None = None,
-                   cpu: str | None = None, bandwidth: str | None = None) -> None:
-    job = build_registration_job(source, memory=memory, cpu=cpu, bandwidth=bandwidth)
+                   cpu: str | None = None, bandwidth: str | None = None,
+                   requirements_path: Path | None = None) -> None:
+    job = build_registration_job(source, memory=memory, cpu=cpu, bandwidth=bandwidth,
+                                 requirements_path=requirements_path)
     command = build_registration_command()
     result = subprocess.run(
         ['ssh', '--', SSH_HOST, command],

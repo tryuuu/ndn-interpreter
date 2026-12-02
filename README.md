@@ -52,11 +52,17 @@ Override individual preferences with `--cpu`, `--memory`, or `--bandwidth`, usin
 `high`, `medium`, or `low`. Unspecified preferences remain `medium`.
 
 ```bash
-ndnc apply func/hello.py --cpu high --memory low --bandwidth high
+ndnc apply func/hello.py --requirements func/requirements.txt --cpu high --memory low --bandwidth high
 ```
 
 Python functions must define `execute(input_bytes, args)` and return `str`,
-`bytes`, or `None`. An adjacent `hello.requirements.txt` supplies Python dependencies.
+`bytes`, or `None`. Use `--requirements path/to/requirements.txt` when dependencies
+are needed. Without it, no dependencies are added. A specified file must exist.
+
+```bash
+ndnc apply func/hello.py --requirements func/requirements.txt
+```
+
 Only the selected source file is uploaded; local attachment files are not bundled.
 
 Requires SSH access, `kubectl` on the SSH host, access to create/read Jobs and read
