@@ -39,13 +39,20 @@ with `--cpu`, `--memory`, or `--bandwidth` (`high`, `medium`, or `low`); unspeci
 preferences remain `medium`.
 
 ```bash
-ndnc apply func/hello.py --cpu high --memory low --bandwidth high
+ndnc apply func/hello.py --requirements func/requirements.txt --cpu high --memory low --bandwidth high
 ```
 
 Requires SSH access, remote `kubectl`, and an existing
 NDN deployment with Manager, Seed, and DHCP services. Python functions must define
-`execute(input_bytes, args)` and return `str`, `bytes`, or `None`. An adjacent
-`hello.requirements.txt` supplies dependencies; attachment files are not bundled.
+`execute(input_bytes, args)` and return `str`, `bytes`, or `None`.
+Use `--requirements path/to/requirements.txt` when dependencies are needed.
+Without it, no dependencies are added. A specified file must exist.
+Attachment files are not bundled.
+
+```bash
+ndnc apply func/hello.py --requirements func/requirements.txt
+```
+
 `.ndn` sources are also supported. Completed Jobs are cleaned up after one hour.
 
 ### Run a `.ndn` script
