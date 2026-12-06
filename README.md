@@ -190,11 +190,6 @@ values. This also applies to `exec_in_context`.
 Existing function scripts that used `print` as their return value must change to
 `return`. Caller scripts that print results remain unchanged.
 
-Release: the existing release-branch workflow increments the package version
-from 0.0.6 to 0.0.7. Publish that version before building the function runtime and
-invoker images pinned to 0.0.7; deploy both images before registering scripts using
-`return`.
-
 ## Returning an image
 
 ```ndn
