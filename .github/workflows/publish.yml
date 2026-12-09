@@ -7,6 +7,8 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +18,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
+
+      - name: Bump patch version
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          path = Path('pyproject.toml')
+          content = path.read_text()
+          pattern = r'(?m)^(\s*version = ")(\d+)\.(\d+)\.(\d+)(")$'
+          match = re.search(pattern, content)
+          major, minor, patch = map(int, match.group(2, 3, 4))
+          version = f'{major}.{minor}.{patch + 1}'
+          path.write_text(re.sub(pattern, lambda m: f'{m[1]}{version}{m[5]}', content, count=1))
+          print(f'Bumped to {version}')
+          PY
+
+      - name: Commit version bump
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add pyproject.toml
+          git commit -m 'chore: bump version [skip ci]'
+          git push origin HEAD:release
 
       - name: Build
         run: |
