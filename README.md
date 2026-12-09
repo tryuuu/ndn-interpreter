@@ -66,7 +66,13 @@ are needed. Without it, no dependencies are added. A specified file must exist.
 ndnc apply func/hello.py --requirements func/requirements.txt
 ```
 
-Only the selected source file is uploaded; local attachment files are not bundled.
+Use `--files` to bundle files alongside the source. For example:
+
+```bash
+ndnc apply print_image.ndn --files sample.png
+```
+
+Multiple files can be passed after `--files`; each is placed alongside the source using its filename.
 
 Requires SSH access, `kubectl` on the SSH host, access to create/read Jobs and read
 Pod logs in the namespace, and the existing

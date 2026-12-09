@@ -50,7 +50,11 @@ Existing `execute(input_bytes, args)` functions are also supported; `main` takes
 precedence when both are defined. This requires the updated Python function runtime image.
 Use `--requirements path/to/requirements.txt` when dependencies are needed.
 Without it, no dependencies are added. A specified file must exist.
-Attachment files are not bundled.
+Use `--files` to bundle files alongside the function source, for example:
+
+```bash
+ndnc apply print_image.ndn --files sample.png
+```
 
 ```bash
 ndnc apply func/hello.py --requirements func/requirements.txt
