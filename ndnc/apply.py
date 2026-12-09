@@ -1,9 +1,12 @@
 """Register a local function using the function-utils Registerer Job."""
 from __future__ import annotations
 
+import base64
+import io
 import json
 import re
 import subprocess
+import zipfile
 from pathlib import Path
 
 from .kubernetes import SSH_HOST, build_job, build_job_command
@@ -13,7 +16,8 @@ REGISTERER_IMAGE = 'ghcr.io/nakazato-lab/function-utils/ndn-function-registerer:
 
 def build_registration_job(source: Path, *, memory: str | None = None,
                            cpu: str | None = None, bandwidth: str | None = None,
-                           requirements_path: Path | None = None) -> dict:
+                           requirements_path: Path | None = None,
+                           files: list[Path] | None = None) -> dict:
     runtime = {'.py': 'python', '.ndn': 'ndn'}.get(source.suffix)
     if runtime is None:
         raise ValueError('Function source must be a .py or .ndn file')
@@ -51,8 +55,31 @@ def build_registration_job(source: Path, *, memory: str | None = None,
             if value not in ('high', 'medium', 'low'):
                 raise ValueError(f'{resource} preference must be high, medium, or low')
             env[f'FUNCTION_PREFERENCE_{resource.upper()}'] = value
-    return build_job(name, 'register', REGISTERER_IMAGE,
-                     ['python', '-u', '/app/register.py'], env, deadline=180)
+    command = ['python', '-u', '/app/register.py']
+    if files:
+        del env['FUNCTION_CODE']
+        archive = io.BytesIO()
+        names = {source.name}
+        with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as package:
+            package.writestr(source.name, code.encode('utf-8'))
+            for path in files:
+                if path.name in names:
+                    raise ValueError(f'Duplicate package filename: {path.name}')
+                names.add(path.name)
+                package.writestr(path.name, path.read_bytes())
+        encoded = base64.b64encode(archive.getvalue()).decode('ascii')
+        # Split the payload to avoid the operating system's per-environment-string limit.
+        chunks = [encoded[i:i + 60000] for i in range(0, len(encoded), 60000)]
+        for i, chunk in enumerate(chunks):
+            env[f'FUNCTION_PACKAGE_CHUNK_{i}'] = chunk
+        env['FUNCTION_PACKAGE_PATH'] = '/tmp/function-package.zip'
+        env['FUNCTION_SOURCE'] = source.name
+        command = ['python', '-u', '-c',
+                   'import base64, os, runpy; '
+                   f'data = "".join(os.environ.pop("FUNCTION_PACKAGE_CHUNK_" + str(i)) for i in range({len(chunks)})); '
+                   'open(os.environ["FUNCTION_PACKAGE_PATH"], "wb").write(base64.b64decode(data)); '
+                   'runpy.run_path("/app/register.py", run_name="__main__")']
+    return build_job(name, 'register', REGISTERER_IMAGE, command, env, deadline=180)
 
 
 def build_registration_command() -> str:
@@ -85,9 +112,10 @@ def print_placement_result(logs: str) -> None:
 
 def apply_function(source: Path, *, memory: str | None = None,
                    cpu: str | None = None, bandwidth: str | None = None,
-                   requirements_path: Path | None = None) -> None:
+                   requirements_path: Path | None = None,
+                   files: list[Path] | None = None) -> None:
     job = build_registration_job(source, memory=memory, cpu=cpu, bandwidth=bandwidth,
-                                 requirements_path=requirements_path)
+                                 requirements_path=requirements_path, files=files)
     command = build_registration_command()
     result = subprocess.run(
         ['ssh', '--', SSH_HOST, command],
