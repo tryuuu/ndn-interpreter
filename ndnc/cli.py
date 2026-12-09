@@ -28,6 +28,8 @@ def main():
     ap_apply.add_argument("source", type=Path, help="Python or NDN function source")
     ap_apply.add_argument("--requirements", type=Path,
                          help="Path to Python requirements.txt (optional)")
+    ap_apply.add_argument("--files", type=Path, nargs="+", action="extend", default=[],
+                          help="Files to bundle alongside the function source")
     for resource in ("memory", "cpu", "bandwidth"):
         ap_apply.add_argument(f"--{resource}", choices=("high", "medium", "low"),
                              help=f"Override the {resource} preference (default: medium)")
@@ -52,7 +54,7 @@ def main():
 
         try:
             apply_function(args.source, memory=args.memory, cpu=args.cpu, bandwidth=args.bandwidth,
-                           requirements_path=args.requirements)
+                           requirements_path=args.requirements, files=args.files)
         except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             ap.exit(1, f'ndnc apply: {exc}\n')
         except KeyboardInterrupt:

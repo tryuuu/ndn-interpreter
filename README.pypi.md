@@ -37,9 +37,10 @@ def main():
 ```bash
 ndnc apply hello.py
 ndnc apply hello.py --cpu high --memory low --requirements requirements.txt
+ndnc apply print_image.ndn --files sample.png
 ```
 
-`apply` registers a `.py` or `.ndn` function using its filename as the function name. Python functions can define `main()` or `main(input_bytes, args)` and return `str`, `bytes`, or `None`. Use `--cpu` and `--memory` to set resource preferences (`high`, `medium`, or `low`; default: `medium`). Use `--requirements` to supply Python dependencies.
+`apply` registers a `.py` or `.ndn` function using its filename as the function name. Python functions can define `main()` or `main(input_bytes, args)` and return `str`, `bytes`, or `None`. Use `--cpu` and `--memory` to set resource preferences (`high`, `medium`, or `low`; default: `medium`). Use `--requirements` to supply Python dependencies and `--files` to bundle files with the function.
 
 Registration requires SSH access to host `ndnc`, `kubectl`, permission to create/read Jobs and read Pod logs, and an existing NDN deployment with Manager, Seed, and DHCP services. The Python function runtime must support `main`.
 
